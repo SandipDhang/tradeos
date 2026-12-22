@@ -1,0 +1,37 @@
+.actions { margin-block: 26px; }
+.actions h2 { font-size: 17px; font-weight: 630; letter-spacing: -.02em; }
+.buttons, .panels { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.buttons { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.buttons button { margin: 0; font-size: 14px; }
+.buttons button:not(:first-child) { background: white; }
+.buttons button:not(:first-child):hover { background: #edf4ff; border-color: #a5c3ff; }
+.buttons button:not(:first-child) svg { color: var(--blue); }
+.breakdown, .accounts { margin-top: 12px; font-size: 14px; }
+.panels dl > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 41px; }
+.panels dd { font-weight: 600; }
+.breakdown dt { color: var(--muted); }
+.breakdown > div:nth-child(3), .breakdown > div:last-child { border-top: 1px solid #e6ebf4; }
+.breakdown > div:nth-child(3) dt, .breakdown > div:last-child dt { color: var(--ink); font-weight: 600; }
+.breakdown span { display: inline-block; color: #086356; background: #e5f7f2; margin-left: 8px; font-size: 12px; font-weight: 550; padding: 2px 7px; border-radius: 6px; }
+.accounts > div { padding-block: 12px; }
+.accounts > div + div { border-top: 1px solid #e6ebf4; }
+.accounts dt { display: flex; align-items: center; gap: 12px; font-weight: 560; }
+.accounts span { display: grid; place-items: center; border-radius: 12px; width: 40px; height: 40px; }
+.accounts small { color: var(--muted); display: block; font-size: 12px; font-weight: 420; margin-top: 2px; }
+.accounts dd { font-size: 17px; }
+.entry { margin: auto; padding: 22px; border-radius: 18px; color: var(--ink); width: min(92%,410px); }
+.entry::backdrop { background: #091f4166; }
+.entry p, .drafts { font-size: 13px; color: var(--muted); }
+.drafts { margin-top: 12px; overflow-wrap: anywhere; }
+.drafts summary { cursor: pointer; color: var(--blue); }
+@media(max-width: 960px) { .buttons { grid-template-columns: repeat(3,1fr); } }
+@media(max-width: 760px) {
+  .panels { grid-template-columns: 1fr; }
+  .actions { margin-block: 20px; }
+}
+@media(max-width: 550px) {
+  .buttons { grid-template-columns: repeat(2,1fr); }
+  .buttons button { font-size: 13px; gap: 5px; }
+  .accounts dt { gap: 7px; }
+  .accounts dd { font-size: 15px; }
+}
