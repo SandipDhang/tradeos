@@ -1,24 +1,6 @@
-import { CalendarDays, ChevronDown, type LucideIcon } from "lucide-react";
+import { type LucideIcon } from "lucide-react";
 import { money } from "../financials";
 import styles from "./dashboard.module.css";
-
-type MonthPickerProps = {
-  months: string[];
-  selected: number;
-  onSelect: (index: number) => void;
-};
-
-export function MonthPicker({ months, selected, onSelect }: MonthPickerProps) {
-  return (
-    <label className={styles.picker}>
-      <CalendarDays size={17} aria-hidden />
-      <select aria-label="Reporting month" value={selected} onChange={e => onSelect(Number(e.target.value))}>
-        {months.map((month, i) => <option key={month} value={i}>{month}</option>)}
-      </select>
-      <ChevronDown size={16} aria-hidden />
-    </label>
-  );
-}
 
 type StatProps = { label: string; value: number; icon: LucideIcon; featured?: boolean };
 

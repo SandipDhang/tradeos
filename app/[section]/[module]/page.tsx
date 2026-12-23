@@ -1,7 +1,15 @@
+import { Payments } from "../../components/payments/payments";
+import { Receipts } from "../../components/receipts/receipts";
+import { Sales } from "../../components/sales/sales";
+import { ContactDetails } from "../../components/contact-details";
+import { InvoiceDetails } from "../../components/invoice-details";
+import { ModulePreview } from "../../components/module-preview";
+import { Purchases } from "../../components/purchases/purchases";
+import { Contacts } from "../../components/contacts";
 import { notFound } from "next/navigation";
-import { businessLinks, isBusiness, type Business } from "../../business";
+import { businessLinks, isBusiness } from "../../business";
 import { Inventory } from "../../components/inventory/inventory";
-import { financialRows, money, periods } from "../../financials";
+
 
 export const dynamicParams = false;
 export function generateStaticParams() {
@@ -10,41 +18,24 @@ export function generateStaticParams() {
   );
 }
 
-function preview(business: Business, slug: string) {
-  const totals = periods[0][business];
-  const wholesale = business === "distribution";
-  switch (slug) {
-    case "inventory": return [["Water 1 L", "48 bottles"], ["Salted peanuts", "30 packets"]];
-    case "customers": return [["Sunrise Catering", "Customer"], ["Market Stores", "Customer"]];
-    case "suppliers": return wholesale ? [["City Supplies", "Beverages"], ["Blue Spring", "Water"]] : [["Own Distribution", "Beverages"], ["Local Foods", "Snacks"]];
-    case "sales": return [["Total sales", money(totals.sales)]];
-    case "purchases": return [["Total purchases", money(totals.purchases)]];
-    case "receipts": return [["Sunrise Catering", money(12500)], ["Market Stores", money(4800)]];
-    case "payments": return [[wholesale ? "City Supplies" : "Local Foods", money(8200)], ["Electricity", money(1200)]];
-    case "reports": return financialRows(totals);
-    default: notFound();
-  }
-}
-
-export default async function BusinessPage({ params }: { params: Promise<{ section: string; module: string }> }) {
+export default async function BusinessPage({ params, searchParams }: { searchParams: Promise<{ detail?: string }>; params: Promise<{ section: string; module: string }> }) {
   const { section, module: slug } = await params;
   if (!isBusiness(section)) notFound();
   const link = businessLinks(section).find(item => item.slug === slug);
   if (!link) notFound();
+  const { detail } = await searchParams;
+  if (detail && section === "distribution") {
+    if (slug === "customers" || slug === "suppliers")
+      return <ContactDetails kind={slug === "customers" ? "customer" : "supplier"} id={Number(detail)} />;
+    if (slug === "sales" || slug === "purchases")
+      return <InvoiceDetails purchase={slug === "purchases"} id={detail} />;
+  }
   if (section === "distribution" && slug === "inventory") return <Inventory />;
-  const rows = preview(section, slug);
-
-  return (
-    <main className="container-width py-9">
-      <h1>{link.label}</h1>
-      <p>Sample preview · {periods[0].label}</p>
-      <dl className="mt-6 rounded-2xl border border-slate-200 bg-white px-6 py-2 text-sm">
-        {rows.map(([name, value]) => (
-          <div key={name} className="flex justify-between gap-4 border-b border-slate-100 py-4 last:border-0">
-            <dt>{name}</dt><dd className="font-semibold">{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </main>
-  );
+  if (section === "distribution" && slug === "customers") return <Contacts kind="customer" />;
+  if (section === "distribution" && slug === "suppliers") return <Contacts kind="supplier" />;
+  if (section === "distribution" && slug === "purchases") return <Purchases />;
+  if (section === "distribution" && slug === "sales") return <Sales />;
+  if (section === "distribution" && slug === "receipts") return <Receipts />;
+  if (section === "distribution" && slug === "payments") return <Payments />;
+  return <ModulePreview section={section} slug={slug} title={link.label} />;
 }

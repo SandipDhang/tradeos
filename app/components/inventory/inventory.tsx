@@ -1,13 +1,15 @@
 "use client";
 
+import { useActivity } from "../activity";
 import { useState } from "react";
-import { Boxes, CircleOff, Package, Pencil, Plus, Search } from "lucide-react";
+import { Boxes, CircleOff, Package, Pencil } from "lucide-react";
 import { Button } from "../ui";
 import { Modal } from "../modal";
 import { quantity, stockValue, useInventory, type Product } from "../mock-inventory";
 import { money } from "../../financials";
 import { ProductForm } from "./product-form";
-import styles from "./inventory.module.css";
+import styles from "../records.module.css";
+import { RecordsHeader, RecordsToolbar } from "../records";
 
 function StockList({ items, onEdit }: { items: Product[]; onEdit: (product: Product) => void }) {
   return (
@@ -39,6 +41,8 @@ function StockList({ items, onEdit }: { items: Product[]; onEdit: (product: Prod
 }
 
 export function Inventory() {
+  const { sales, purchases } = useActivity();
+  const sold = sales.filter(row => !row.order && !row.reversed);
   const { products, total } = useInventory();
   const [editor, setEditor] = useState<Product | "new" | null>(null);
   const [query, setQuery] = useState("");
@@ -60,31 +64,12 @@ export function Inventory() {
 
   return (
     <main className={`container-width ${styles.page}`}>
-      <div className={styles.heading}>
-        <h1>Inventory</h1>
-        <Button onClick={() => setEditor("new")}><Plus size={18} aria-hidden />Add product</Button>
-      </div>
-      <dl className={styles.summary}>
-        {summary.map(({ label, value, icon: Icon }) => (
-          <div key={label}>
-            <dt><Icon size={18} aria-hidden />{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <RecordsHeader title="Inventory" addLabel="Add product" onAdd={() => setEditor("new")} summary={summary} />
+      <p className="mb-4 text-sm text-slate-600">Current stock · {purchases.length} purchases and {sold.length} sales in this period</p>
       <section className={styles.panel} aria-label="Product list">
-        <div className={styles.toolbar}>
-          <label className="input-wrap">
-            <Search size={18} aria-hidden />
-            <input type="search" aria-label="Search products" placeholder="Search by name or SKU"
-              value={query} onChange={e => setQuery(e.target.value)} />
-          </label>
-          <select aria-label="Stock status" value={filter} onChange={e => setFilter(e.target.value)}>
-            <option value="all">All stock</option>
-            <option value="available">In stock</option>
-            <option value="out">Out of stock</option>
-          </select>
-        </div>
+        <RecordsToolbar searchLabel="Search products" placeholder="Search by name or SKU"
+          query={query} setQuery={setQuery} filterLabel="Stock status" filter={filter} setFilter={setFilter}
+          options={{ all: "All stock", available: "In stock", out: "Out of stock" }} />
         <p role="status" className="px-5 text-sm text-emerald-800 not-empty:pb-3">{message}</p>
         {items.length ? <StockList items={items} onEdit={setEditor} /> : (
           <div className="text-center p-8">

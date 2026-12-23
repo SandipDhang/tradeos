@@ -27,6 +27,7 @@ export const stockValue = (product: Product) => Math.round(product.cost * 100) *
 type Inventory = {
   products: Product[];
   total: number;
+  receive: (items: { sku: string; qty: number }[]) => void;
   save: (product: Product, original?: Product) => void;
 };
 
@@ -42,7 +43,13 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
       : [product, ...items]);
   }
 
-  return <InventoryContext.Provider value={{ products, total, save }}>{children}</InventoryContext.Provider>;
+  const receive: Inventory["receive"] = items => {
+    setProducts(rows => rows.map(product => {
+      const received = items.filter(item => item.sku === product.sku).reduce((sum, item) => sum + item.qty, 0);
+      return received ? { ...product, movement: product.movement + received } : product;
+    }));
+  };
+  return <InventoryContext.Provider value={{ products, total, save, receive }}>{children}</InventoryContext.Provider>;
 }
 
 export function useInventory() {

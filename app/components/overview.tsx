@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useBusinessPeriod } from "./activity";
 import { DashboardSummary } from "./dashboard-summary";
-import { financialRows, periods, type Period } from "../financials";
+import { financialRows, type Period } from "../financials";
 import { ShareChart } from "./dashboard";
 import styles from "./dashboard.module.css";
 
@@ -32,18 +32,17 @@ function BusinessBreakdown({ period }: { period: Period }) {
 }
 
 export function Overview() {
-  const [month, setMonth] = useState(0);
-  const period = periods[month];
-  const { combined, distribution, retail } = period;
+  const period = useBusinessPeriod();
+  const { combined, retail } = period;
 
   return (
     <main className={`container-width ${styles.dashboard}`}>
       <DashboardSummary title="Overview" subtitle="Distribution and Retail combined"
-        month={month} setMonth={setMonth} totals={combined} />
+        totals={combined} />
       <div className={styles.details}>
         <BusinessBreakdown period={period} />
         <ShareChart title="Share of sales" parts={[
-          { label: "Distribution", amount: distribution.sales, color: "#155ee3" },
+          { label: "Distribution", amount: combined.sales - retail.sales, color: "#155ee3" },
           { label: "Retail", amount: retail.sales, color: "#0c9785" },
         ]} />
       </div>

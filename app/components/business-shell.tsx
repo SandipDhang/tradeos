@@ -1,4 +1,5 @@
 "use client";
+import { RangePicker } from "./date-range";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -68,9 +69,10 @@ export function BusinessShell({ business, children }: { business: Business; chil
               <Menu size={21} />
             </Button>
           </div>
-          <span className="capitalize font-semibold">{business}</span>
-          <span className="demo-tag ml-auto">Demo</span>
-          <span className="font-medium">Owner</span>
+          <span className="capitalize font-semibold max-[375px]:hidden">{business}</span>
+          <div className="ml-auto flex min-w-0"><RangePicker /></div>
+          <span className="demo-tag max-sm:!hidden">Demo</span>
+          <span className="font-medium max-sm:hidden">Owner</span>
           <Link href="/login" replace aria-label="Sign out" className="logout"><LogOut size={18} /></Link>
         </header>
         {children}

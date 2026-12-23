@@ -1,25 +1,31 @@
-import { useRef, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, ClipboardList, IndianRupee, Plus, ShoppingBag, UserPlus, X } from "lucide-react";
-import { Button, TextField } from "./ui";
-import { money } from "../financials";
+import { PaymentForm } from "./payments/form";
+import { ReceiptForm } from "./receipts/form";
+import { SaleForm, type Entry } from "./sales/form";
+import { useRange } from "./date-range";
+import { PurchaseForm } from "./purchases/form";
+import { ContactDialog } from "./contacts";
+import { useState } from "react";
+import { ArrowDownLeft, ArrowUpRight, ClipboardList, Plus, ShoppingBag, UserPlus } from "lucide-react";
+import { Button } from "./ui";
 import styles from "./distribution.module.css";
 
 const actions = [
-  { name: "New sale", icon: Plus, field: "Customer" },
-  { name: "Purchase", icon: ShoppingBag, field: "Supplier" },
-  { name: "Sales order", icon: ClipboardList, field: "Customer" },
-  { name: "Add customer", icon: UserPlus, field: "Customer name" },
-  { name: "Receipt", icon: ArrowDownLeft, field: "Received from" },
-  { name: "Payment", icon: ArrowUpRight, field: "Payee or expense" },
+  { name: "New sale", icon: Plus },
+  { name: "Purchase", icon: ShoppingBag },
+  { name: "Sales order", icon: ClipboardList },
+  { name: "Add customer", icon: UserPlus },
+  { name: "Receipt", icon: ArrowDownLeft },
+  { name: "Payment", icon: ArrowUpRight },
 ];
 
-type Draft = { action: string; name: string; detail: string };
-
-export function QuickActions({ month }: { month: string }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [action, setAction] = useState(actions[0]);
-  const [drafts, setDrafts] = useState<Draft[]>([]);
-  const customer = action.name === "Add customer";
+export function QuickActions() {
+  const { entryDate } = useRange();
+  const [payment, setPayment] = useState(false);
+  const [addingCustomer, setAddingCustomer] = useState(false);
+  const [entry, setEntry] = useState<Entry | null>(null);
+  const [receipt, setReceipt] = useState(false);
+  const [purchase, setPurchase] = useState(false);
+  const [added, setAdded] = useState("");
 
   return (
     <section className={styles.actions}>
@@ -28,44 +34,46 @@ export function QuickActions({ month }: { month: string }) {
         {actions.map(item => (
           <Button key={item.name} variant={item === actions[0] ? "primary" : "secondary"}
             onClick={() => {
-              setAction(item);
-              dialog.current?.showModal();
+              if (item.name === "Add customer") {
+                setAddingCustomer(true);
+                return;
+              }
+              if (item.name === "Purchase") {
+                setPurchase(true);
+                return;
+              }
+              if (item.name === "New sale" || item.name === "Sales order") {
+                setEntry(item.name === "New sale" ? "sale" : "order");
+                return;
+              }
+              if (item.name === "Receipt") {
+                setReceipt(true);
+                return;
+              }
+              setPayment(true);
             }}>
             <item.icon size={18} aria-hidden />{item.name}
           </Button>
         ))}
       </div>
+      {payment && <PaymentForm date={entryDate} close={() => setPayment(false)}
+        onSaved={message => { setPayment(false); setAdded(message); }} />}
+      {receipt && <ReceiptForm date={entryDate} close={() => setReceipt(false)}
+        onSaved={message => { setReceipt(false); setAdded(message); }} />}
+      {entry && <SaleForm entry={entry} date={entryDate} close={() => setEntry(null)}
+        onSaved={message => { setEntry(null); setAdded(message); }} />}
+      {purchase && <PurchaseForm date={entryDate}
+        onDismiss={() => setPurchase(false)} onSaved={invoice => {
+          setPurchase(false);
+          setAdded(`Purchase ${invoice} saved.`);
+        }} />}
+      {addingCustomer && <ContactDialog kind="customer" onDismiss={() => setAddingCustomer(false)} onSaved={name => {
+        setAdded(`${name} added to Customers.`);
+        setAddingCustomer(false);
+      }} />}
       <div aria-live="polite">
-        {drafts.length > 0 && (
-          <details className={styles.drafts}>
-            <summary>Demo drafts ({drafts.length}) · {drafts[0].action} saved</summary>
-            {drafts.map(({ action, name, detail }, index) => (
-              <p key={index}>{action} · {name} · {detail}</p>
-            ))}
-          </details>
-        )}
+        {added && <p className="mt-3 text-sm text-emerald-800">{added}</p>}
       </div>
-      <dialog onClose={e => e.currentTarget.querySelector("form")?.reset()} ref={dialog} aria-labelledby="entry-title" className={styles.entry}>
-        <div className="flex items-center justify-between">
-          <h2 id="entry-title">{action.name}</h2>
-          <Button variant="icon" aria-label="Close" onClick={() => dialog.current?.close()}><X size={20}/></Button>
-        </div>
-        <p>Distribution · {month}</p>
-        <form className="grid gap-4 mt-5" key={action.name} onSubmit={event => {
-          event.preventDefault();
-          const data = new FormData(event.currentTarget);
-          const detail = customer ? String(data.get("mobile")) : money(Number(data.get("amount")));
-          setDrafts(previous => [{ action: action.name, name: String(data.get("party")).trim(), detail }, ...previous]);
-          dialog.current?.close();
-        }}>
-          <TextField label={action.field} name="party" id="party" icon={action.icon} required pattern=".*\S.*" />
-          {customer
-            ? <TextField label="Mobile number" name="mobile" id="mobile" icon={UserPlus} type="tel" required pattern="[0-9]{10}" title="Enter 10 digits" />
-            : <TextField label="Amount (₹)" name="amount" id="amount" icon={IndianRupee} type="number" step="0.01" min="0.01" required />}
-          <p>Demo drafts stay on this screen only and don’t change the totals.</p>
-          <Button type="submit">Save demo draft</Button>
-        </form>
-      </dialog>
     </section>
   );
 }
