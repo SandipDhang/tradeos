@@ -9,7 +9,7 @@ import { Purchases } from "../../components/purchases/purchases";
 import { Contacts } from "../../components/contacts";
 import { notFound } from "next/navigation";
 import { businessLinks, isBusiness } from "../../business";
-import { Inventory } from "../../components/inventory/inventory";
+import { Inventory, RetailInventory } from "../../components/inventory/inventory";
 
 
 export const dynamicParams = false;
@@ -25,6 +25,9 @@ export default async function BusinessPage({ params, searchParams }: { searchPar
   const link = businessLinks(section).find(item => item.slug === slug);
   if (!link) notFound();
   const { detail } = await searchParams;
+  if (section === "retail" && slug === "suppliers") {
+    return detail ? <ContactDetails kind="supplier" id={Number(detail)} retail /> : <Contacts kind="supplier" retail />;
+  }
   if (detail && section === "distribution") {
     if (slug === "customers" || slug === "suppliers")
       return <ContactDetails kind={slug === "customers" ? "customer" : "supplier"} id={Number(detail)} />;
@@ -32,7 +35,7 @@ export default async function BusinessPage({ params, searchParams }: { searchPar
       return <InvoiceDetails purchase={slug === "purchases"} id={detail} />;
   }
   if (section === "distribution" && slug === "reports") return <Reports detail={detail} />;
-  if (section === "distribution" && slug === "inventory") return <Inventory />;
+  if (slug === "inventory") return section === "retail" ? <RetailInventory /> : <Inventory />;
   if (section === "distribution" && slug === "customers") return <Contacts kind="customer" />;
   if (section === "distribution" && slug === "suppliers") return <Contacts kind="supplier" />;
   if (section === "distribution" && slug === "purchases") return <Purchases />;

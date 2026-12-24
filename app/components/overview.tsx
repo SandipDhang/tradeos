@@ -1,5 +1,6 @@
 "use client";
 
+import { useRetailDays } from "./retail-days";
 import { useBusinessPeriod } from "./activity";
 import { DashboardSummary } from "./dashboard-summary";
 import { financialRows, type Period } from "../financials";
@@ -33,12 +34,16 @@ function BusinessBreakdown({ period }: { period: Period }) {
 
 export function Overview() {
   const period = useBusinessPeriod();
+  const { rows } = useRetailDays();
   const { combined, retail } = period;
 
   return (
     <main className={`container-width ${styles.dashboard}`}>
       <DashboardSummary title="Overview" subtitle="Distribution and Retail combined"
         totals={combined} />
+      {rows.some(row => row.estimated) && <p className={styles.note}>
+        Combined profit includes estimated costs for Retail sales without a product breakdown.
+      </p>}
       <div className={styles.details}>
         <BusinessBreakdown period={period} />
         <ShareChart title="Share of sales" parts={[

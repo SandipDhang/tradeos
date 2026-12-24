@@ -22,6 +22,16 @@ const initialSuppliers: Contact[] = [
   { id: 6, name: "Metro Distributors", mobile: "9000000016" },
 ];
 
+export const ownDistributionId = 1;
+const retailSuppliers: Contact[] = [
+  { id: ownDistributionId, name: "Own Distribution", mobile: "" },
+  { id: 2, name: "Local Foods", mobile: "9000000021" },
+  { id: 3, name: "Sunrise Snacks", mobile: "9000000022" },
+  { id: 4, name: "Sharma Wholesale", mobile: "9000000023" },
+  { id: 5, name: "Golden Biscuits", mobile: "9000000024" },
+  { id: 6, name: "Eastern Traders", mobile: "9000000025" },
+];
+
 function useDirectory(initial: Contact[]) {
   const [contacts, setContacts] = useState(initial);
   function save(name: string, mobile: string, id?: number) {
@@ -33,17 +43,18 @@ function useDirectory(initial: Contact[]) {
 }
 
 export type ContactKind = "customer" | "supplier";
-type Directories = Record<ContactKind, ReturnType<typeof useDirectory>>;
+type Directories = Record<ContactKind | "retailSupplier", ReturnType<typeof useDirectory>>;
 const ContactsContext = createContext<Directories | null>(null);
 
 export function ContactsProvider({ children }: { children: ReactNode }) {
   const customer = useDirectory(initialCustomers);
   const supplier = useDirectory(initialSuppliers);
-  return <ContactsContext.Provider value={{ customer, supplier }}>{children}</ContactsContext.Provider>;
+  const retailSupplier = useDirectory(retailSuppliers);
+  return <ContactsContext.Provider value={{ customer, supplier, retailSupplier }}>{children}</ContactsContext.Provider>;
 }
 
-export function useContacts(kind: ContactKind) {
+export function useContacts(kind: ContactKind, retail = false) {
   const directories = useContext(ContactsContext);
   if (!directories) throw new Error("Missing ContactsProvider");
-  return directories[kind];
+  return directories[retail && kind === "supplier" ? "retailSupplier" : kind];
 }

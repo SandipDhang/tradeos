@@ -3,11 +3,11 @@ import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import styles from "./records.module.css";
 
-export function DetailShell({ section, title, subtitle, actions, children }: {
-  section: string; title: string; subtitle?: ReactNode; actions?: ReactNode; children?: ReactNode;
+export function DetailShell({ section, title, subtitle, actions, children, retail = false }: {
+  retail?: boolean; section: string; title: string; subtitle?: ReactNode; actions?: ReactNode; children?: ReactNode;
 }) {
   return <main className={`container-width ${styles.page}`}>
-    <Link href={`/distribution/${section.toLowerCase()}`} className="inline-flex items-center gap-2 py-2 text-sm font-medium text-blue-700">
+    <Link href={`/${retail ? "retail" : "distribution"}/${section.toLowerCase()}`} className="inline-flex items-center gap-2 py-2 text-sm font-medium text-[var(--blue)]">
       <ArrowLeft size={16}/>{section}
     </Link>
     <div className={styles.heading}>

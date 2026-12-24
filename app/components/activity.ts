@@ -1,4 +1,5 @@
-import { periods, type Period } from "../financials";
+import { useRetailDays } from "./retail-days";
+import { type Period } from "../financials";
 import { useRange } from "./date-range";
 import { billKey } from "./payments/ledger";
 import { amount, due, round, usePurchases } from "./purchases/store";
@@ -29,7 +30,8 @@ function figures(sales: number, purchases: number, cost: number, expenses: numbe
 }
 
 export function useBusinessPeriod() {
-  const { label, includes, sample } = useRange();
+  const { label } = useRange();
+  const { rows } = useRetailDays();
   const { sales, purchases, payments, salesThrough, billsThrough } = useActivity();
   const posted = sales.filter(row => !row.order && !row.reversed);
   const external = posted.filter(row => row.customer !== "shop");
@@ -37,15 +39,8 @@ export function useBusinessPeriod() {
   const expenses = sumMoney(payments.filter(row => !row.allocations.length).map(row => row.amount));
   const salesValue = (rows: typeof sales) => sumMoney(rows.map(row => amount(row.items)));
   const cost = (rows: typeof sales) => sumMoney(rows.flatMap(row => row.items.map(item => item.qty * item.cost)));
-  // The Retail preview has monthly fixtures only. Split them into dated daily samples.
   function retailTotal(key: "sales" | "purchases" | "cost" | "expenses") {
-    return sumMoney(periods.map((period, i) => {
-      const first = sample(`2026-${12-i}-01`);
-      const days = Number(sample(`2026-${12-i}-31`).slice(-2));
-      const part = period.retail[key] / days;
-      return sumMoney(Array.from({ length: days }, (_, n) =>
-        includes(first.slice(0,8) + String(n+1).padStart(2,"0")) ? round(part*(n+1)) - round(part*n) : 0));
-    }));
+    return sumMoney(rows.map(day => day[key]));
   }
   const shop = figures(retailTotal("sales"), retailTotal("purchases"), retailTotal("cost"), retailTotal("expenses"));
   return {

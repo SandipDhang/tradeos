@@ -47,7 +47,7 @@ function useRangeState() {
     const index = month - 1 + fixtureMonth - 12;
     return day(year,index,Math.min(n,Number(day(year,index+1,0).slice(-2))));
   }
-  return { start, end, label, set, options, includes, sample, entryDate: includes(now) ? now : end };
+  return { today: now, start, end, label, set, options, includes, sample, entryDate: includes(now) ? now : end };
 }
 
 const Context = createContext<ReturnType<typeof useRangeState> | null>(null);

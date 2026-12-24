@@ -1,26 +1,26 @@
 "use client";
-import { due } from "./purchases/store";
-import { balance as saleDue } from "./sales/store";
+import { useContactActivity } from "./contact-activity";
 import { sumMoney } from "./settlements";
 import { RecordLink } from "./record-link";
-import { useActivity } from "./activity";
+
 
 import { useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Truck, Pencil, Phone, UserRound, Users, Wallet } from "lucide-react";
 import { money } from "../financials";
 import { Modal } from "./modal";
-import { useContacts, type Contact, type ContactKind } from "./mock-contacts";
+import { ownDistributionId, useContacts, type Contact, type ContactKind } from "./mock-contacts";
 import { RecordsHeader, RecordsToolbar } from "./records";
 import { Button, TextField } from "./ui";
 import styles from "./records.module.css";
 
-export function ContactDialog({ kind, contact, onDismiss, onSaved }: {
+export function ContactDialog({ kind, contact, onDismiss, onSaved, retail = false }: {
+  retail?: boolean;
   kind: ContactKind;
   contact?: Contact;
   onDismiss: () => void;
   onSaved: (name: string) => void;
 }) {
-  const { contacts, save } = useContacts(kind);
+  const { contacts, save } = useContacts(kind, retail);
   const [error, setError] = useState("");
   return (
     <Modal title={`${contact ? "Edit" : "Add"} ${kind}`} onDismiss={onDismiss}>
@@ -29,6 +29,10 @@ export function ContactDialog({ kind, contact, onDismiss, onSaved }: {
         const data = new FormData(event.currentTarget);
         const name = String(data.get("name")).trim();
         const mobile = String(data.get("mobile"));
+        if (retail && name.toLowerCase() === "own distribution") {
+          setError("Own Distribution is already linked to the shop.");
+          return;
+        }
         if (contacts.some(row => row.id !== contact?.id && row.mobile === mobile &&
           row.name.toLowerCase() === name.toLowerCase())) {
           setError(`This ${kind} already exists with the same mobile number.`);
@@ -52,15 +56,15 @@ export function ContactDialog({ kind, contact, onDismiss, onSaved }: {
   );
 }
 
-export function Contacts({ kind }: { kind: ContactKind }) {
+export function Contacts({ kind, retail = false }: { kind: ContactKind; retail?: boolean }) {
   const supplier = kind === "supplier";
   const label = supplier ? "Supplier" : "Customer";
   const balance = supplier ? "To pay" : "To collect";
-  const { contacts: directory } = useContacts(kind);
-  const { salesThrough, billsThrough } = useActivity();
+  const { contacts: directory } = useContacts(kind, retail);
+  const { invoices } = useContactActivity(kind, retail);
   const contacts = directory.map(person => ({
-    ...person, due: supplier ? sumMoney(billsThrough.filter(row => row.supplier === person.id).map(due))
-      : sumMoney(salesThrough.filter(row => row.customer === person.id && !row.order && !row.reversed).map(saleDue)),
+    ...person, internal: retail && person.id === ownDistributionId,
+    due: sumMoney(invoices.filter(row => row.contact === person.id).map(row => row.due)),
   }));
   const [editor, setEditor] = useState<Contact | "new" | null>(null);
   const [query, setQuery] = useState("");
@@ -89,20 +93,24 @@ export function Contacts({ kind }: { kind: ContactKind }) {
           options={{ all: `All ${kind}s`, due: "With dues", clear: "No dues" }} />
         <p role="status" className="px-5 text-sm text-emerald-800 not-empty:pb-3">{message}</p>
         {rows.length ? (
-          <table className={styles.table} aria-label={`Distribution ${kind}s`}>
+          <table className={styles.table} aria-label={`${retail ? "Retail" : "Distribution"} ${kind}s`}>
             <thead><tr>{[label, "Mobile", balance, "Edit"].map(label =>
               <th key={label} scope="col">{label}</th>)}</tr></thead>
             <tbody>
               {rows.map(row => (
                 <tr key={row.id}>
-                  <th scope="row"><RecordLink section={supplier ? "suppliers" : "customers"} id={row.id}>{row.name}</RecordLink></th>
-                  <td data-label="Mobile">{row.mobile.slice(0, 5)} {row.mobile.slice(5)}</td>
+                  <th scope="row"><RecordLink retail={retail} section={supplier ? "suppliers" : "customers"} id={row.id}>{row.name}</RecordLink>
+                    {row.internal && <small>Internal supplier</small>}
+                  </th>
+                  <td data-label="Mobile">{row.internal
+                    ? "—"
+                    : `${row.mobile.slice(0, 5)} ${row.mobile.slice(5)}`}</td>
                   <td data-label={balance} className="font-semibold">
                     {row.due ? money(row.due) : <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs text-emerald-800">No dues</span>}
                   </td>
-                  <td><Button variant="icon" aria-label={`Edit ${row.name}`} onClick={() => setEditor(row)}>
+                  <td>{!row.internal && <Button variant="icon" aria-label={`Edit ${row.name}`} onClick={() => setEditor(row)}>
                     <Pencil size={16} aria-hidden />
-                  </Button></td>
+                  </Button>}</td>
                 </tr>
               ))}
             </tbody>
@@ -114,7 +122,7 @@ export function Contacts({ kind }: { kind: ContactKind }) {
           </div>
         )}
       </section>
-      {editor && <ContactDialog kind={kind} contact={editor === "new" ? undefined : editor}
+      {editor && <ContactDialog retail={retail} kind={kind} contact={editor === "new" ? undefined : editor}
         onDismiss={() => setEditor(null)} onSaved={name => {
           setMessage(`${name} ${editor === "new" ? "added" : "updated"}.`);
           setEditor(null);
