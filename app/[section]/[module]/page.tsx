@@ -1,3 +1,4 @@
+import { Reports } from "../../components/reports/reports";
 import { Payments } from "../../components/payments/payments";
 import { Receipts } from "../../components/receipts/receipts";
 import { Sales } from "../../components/sales/sales";
@@ -30,6 +31,7 @@ export default async function BusinessPage({ params, searchParams }: { searchPar
     if (slug === "sales" || slug === "purchases")
       return <InvoiceDetails purchase={slug === "purchases"} id={detail} />;
   }
+  if (section === "distribution" && slug === "reports") return <Reports detail={detail} />;
   if (section === "distribution" && slug === "inventory") return <Inventory />;
   if (section === "distribution" && slug === "customers") return <Contacts kind="customer" />;
   if (section === "distribution" && slug === "suppliers") return <Contacts kind="supplier" />;
