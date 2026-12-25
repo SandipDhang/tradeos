@@ -4,7 +4,7 @@ Record daily sales, purchases and expenses separately for Distribution and Retai
 
 ## Access and navigation
 
-Email and password sign-in with JWT authorization. Owners have full access and manage users, roles and business permissions. Users can have multiple roles. Salesman and Accountant permissions will be decided later.
+Email and password sign-in with JWT authorization. Owners have full access and manage users, roles and business permissions. Users can have multiple roles. Set actions per user, workspace and module. Separate order creation, conversion, invoicing, returns, damage and settlements. Preview permissions before enabling real authorization.
 
 After sign-in, show six destinations: Overview, Distribution, Retail, Notifications, User Management and Bank Accounts.
 
@@ -17,6 +17,10 @@ After sign-in, show six destinations: Overview, Distribution, Retail, Notificati
 - Report current stock, profit and loss, balance sheet, amounts to collect and bills to pay.
 
 ## Distribution
+
+Create purchase orders before receiving goods against an invoice. Only receipt changes stock and supplier balances. Track expiry per product and batch, flag stock expiring within 30 days and block expired batches from sale.
+
+Record partial or full returns against original lines, reduce dues and refund excess payments. Restock usable goods and write off damage at cost. Reflect these changes in inventory, reports and linked Retail purchases.
 
 Manage customers by name and mobile. Record itemized quick sales or convert orders into sales, including applicable tax. Record receipts against sales and other incoming payments.
 

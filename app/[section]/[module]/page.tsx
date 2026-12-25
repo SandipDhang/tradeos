@@ -1,3 +1,5 @@
+import { RetailSales } from "../../components/sales/retail-sales";
+import { Adjustments } from "../../components/inventory/adjustments";
 import { Reports } from "../../components/reports/reports";
 import { Payments } from "../../components/payments/payments";
 import { Receipts } from "../../components/receipts/receipts";
@@ -28,19 +30,22 @@ export default async function BusinessPage({ params, searchParams }: { searchPar
   if (section === "retail" && slug === "suppliers") {
     return detail ? <ContactDetails kind="supplier" id={Number(detail)} retail /> : <Contacts kind="supplier" retail />;
   }
+  if (slug === "purchases") {
+    return detail ? <InvoiceDetails purchase id={detail} retail={section === "retail"}/> : <Purchases retail={section === "retail"}/>;
+  }
   if (detail && section === "distribution") {
     if (slug === "customers" || slug === "suppliers")
       return <ContactDetails kind={slug === "customers" ? "customer" : "supplier"} id={Number(detail)} />;
-    if (slug === "sales" || slug === "purchases")
-      return <InvoiceDetails purchase={slug === "purchases"} id={detail} />;
+    if (slug === "sales")
+      return <InvoiceDetails purchase={false} id={detail} />;
   }
-  if (section === "distribution" && slug === "reports") return <Reports detail={detail} />;
+  if (slug === "returns") return <Adjustments />;
+  if (slug === "reports") return <Reports detail={detail} section={section} />;
   if (slug === "inventory") return section === "retail" ? <RetailInventory /> : <Inventory />;
   if (section === "distribution" && slug === "customers") return <Contacts kind="customer" />;
   if (section === "distribution" && slug === "suppliers") return <Contacts kind="supplier" />;
-  if (section === "distribution" && slug === "purchases") return <Purchases />;
-  if (section === "distribution" && slug === "sales") return <Sales />;
+  if (slug === "sales") return section === "retail" ? <RetailSales /> : <Sales />;
   if (section === "distribution" && slug === "receipts") return <Receipts />;
-  if (section === "distribution" && slug === "payments") return <Payments />;
+  if (slug === "payments") return <Payments retail={section === "retail"} />;
   return <ModulePreview section={section} slug={slug} title={link.label} />;
 }

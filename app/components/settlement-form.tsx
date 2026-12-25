@@ -1,4 +1,5 @@
 "use client";
+import { useAccess } from "./access";
 
 import { useState } from "react";
 import { money } from "../financials";
@@ -10,14 +11,17 @@ import { Button } from "./ui";
 
 export type FormProps = { close: () => void; onSaved: (text: string) => void; date?: string };
 
-export function SettlementForm({ payment = false, invoices, initial, record, date, close, onSaved }: FormProps & {
-  payment?: boolean; invoices: OpenInvoice[]; initial: string;
+export function SettlementForm({ linkedOnly = false, payment = false, invoices, initial, record, date, close, onSaved }: FormProps & {
+  linkedOnly?: boolean; payment?: boolean; invoices: OpenInvoice[]; initial: string;
   record: (input: SettlementInput) => string | undefined;
 }) {
+  const {can} = useAccess();
+  const linkedAllowed = payment?can("Payments","Pay supplier"):can("Receipts","Collect payment");
+  const otherAllowed = !linkedOnly && (payment?can("Payments","Record expense"):can("Receipts","Other receipt"));
   const { entryDate } = useRange();
   const first = invoices.find(row => row.key === initial);
   const [party, setParty] = useState(first?.party ?? "");
-  const [other, setOther] = useState(!invoices.length);
+  const [other, setOther] = useState(otherAllowed && (!linkedAllowed || !invoices.length));
   const [values, setValues] = useState<Record<string,string>>(first ? { [first.key]: String(first.due) } : {});
   const [error, setError] = useState("");
   const parties = new Map(invoices.map(row => [row.party, row.name]));
@@ -53,8 +57,8 @@ export function SettlementForm({ payment = false, invoices, initial, record, dat
       <div className="grid gap-3 sm:grid-cols-2">
         <label>{payment ? "Payment type" : "Receipt type"}
           <select className={control} value={other ? "other" : "linked"} onChange={e => setOther(e.target.value === "other")}>
-            <option value="linked" disabled={!invoices.length}>{payment ? "Supplier payment" : "Against sales"}</option>
-            <option value="other">{payment ? "Expense" : "Other payment"}</option>
+            <option value="linked" disabled={!linkedAllowed || !invoices.length}>{payment ? "Supplier payment" : "Against sales"}</option>
+            {otherAllowed && <option value="other">{payment ? "Expense" : "Other payment"}</option>}
           </select>
         </label>
         {other ? <Field label={otherLabel} name="description" required pattern=".*\S.*" maxLength={80}/> :

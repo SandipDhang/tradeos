@@ -6,19 +6,28 @@ import { useRange } from "../date-range";
 import { useContacts } from "../mock-contacts";
 import { useInventory } from "../mock-inventory";
 
-export type Line = { sku: string; name: string; unit: string; qty: number; rate: number };
+export type Line = { sku: string; name: string; unit: string; qty: number; rate: number; expiry?: string };
+export type Order = { ref:string; date:string; supplier:number; items:Line[]; cancelled?:boolean };
+import type { Change } from "../inventory/changes";
 export type Purchase = {
+  credits?:Change[];
+  original?:Line[];
+  originalBilled?:number;
+  orderRef?: string;
   supplier: number;
   invoice: string;
   date: string;
   items: Line[];
   billed: number;
   paid: number;
+  tax?: number;
+  method?: string;
 };
 
 export const round = (value: number) => Math.round(value * 100) / 100;
 export const amount = (items: Line[]) => round(items.reduce((sum, item) => sum + item.qty * item.rate, 0));
-export const due = (bill: Purchase) => round(amount(bill.items) - bill.paid);
+export const actual = (bill: Purchase) => round(amount(bill.items) + (bill.tax ?? 0));
+export const due = (bill: Purchase) => round(actual(bill) - bill.paid);
 export const status = (bill: Purchase) => !due(bill) ? "Paid" : bill.paid ? "Partial" : "Unpaid";
 
 // These bills are already included in the opening demo balances and stock movements.
@@ -55,10 +64,20 @@ const history: Purchase[] = [
 ];
 
 function useStore() {
+  const [orders,setOrders] = useState<Order[]>([]);
+  function order(data:Omit<Order,"ref">) {
+    const ref = "PO-"+(101+orders.length);
+    setOrders(rows=>[{ ...data,ref },...rows]);
+    return ref;
+  }
+  function cancel(ref:string) {
+    setOrders(rows=>rows.map(row=>row.ref===ref ? {...row,cancelled:true}:row));
+  }
   const [added, setAdded] = useState<Purchase[]>([]);
   const { contacts } = useContacts("supplier");
   const { receive } = useInventory();
   function save(bill: Purchase) {
+    if (!orders.some(o=>o.ref===bill.orderRef && !o.cancelled) || added.some(b=>b.orderRef===bill.orderRef)) return;
     receive(bill.items);
     setAdded(previous => [bill, ...previous]);
   }
@@ -66,7 +85,7 @@ function useStore() {
   const ledger = usePaymentLedger([...history.map(row => ({ ...row, date: sample(row.date) })), ...[...added].reverse()], due, round);
   const bills = [...ledger.bills].reverse().sort((a,b) => b.date.localeCompare(a.date));
   const supplierName = (id: number) => contacts.find(row => row.id === id)!.name;
-  return { ...ledger, bills, added, save, supplierName };
+  return { ...ledger, orders, order, cancel, bills, added, save, supplierName };
 }
 
 const Context = createContext<ReturnType<typeof useStore> | null>(null);

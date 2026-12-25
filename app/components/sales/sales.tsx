@@ -1,4 +1,5 @@
 "use client";
+import { useAccess } from "../access";
 import { RecordLink } from "../record-link";
 import { useActivity } from "../activity";
 
@@ -20,6 +21,7 @@ const dateLabel = (date: string) => new Date(date + "T12:00:00").toLocaleDateStr
   { day: "numeric", month: "short", year: "numeric" });
 
 export function Sales() {
+  const {can} = useAccess();
   const { name } = useSales();
   const { sales: rows } = useActivity();
   const [query, setQuery] = useState("");
@@ -32,8 +34,8 @@ export function Sales() {
     [row.ref, name(row.customer), row.fromOrder].some(text => text?.toLowerCase().includes(query.trim().toLowerCase())));
   function reset() { setQuery(""); setFilter("all"); }
   return <main className={`container-width ${styles.page}`}>
-    <RecordsHeader title="Sales" addLabel="New sale" onAdd={() => setEntry("sale")}
-      secondary={<Button variant="secondary" onClick={() => setEntry("order")}><ClipboardList size={17}/>New order</Button>}
+    <RecordsHeader allowAdd={can("Sales","Create direct sale")} title="Sales" addLabel="New sale" onAdd={() => setEntry("sale")}
+      secondary={can("Sales","Create sales order") && <Button variant="secondary" onClick={() => setEntry("order")}><ClipboardList size={17}/>New order</Button>}
       summary={[
         { label: "Sales", value: sum(row => total(row.items)), icon: ShoppingCart },
         { label: "Received", value: sum(row => row.received), icon: Wallet },

@@ -1,9 +1,13 @@
+import { netDocument, refunds } from "../inventory/changes";
+import { useInventory } from "../mock-inventory";
 import { useState } from "react";
 import { useRange } from "../date-range";
 import { allocated, sumMoney, validSettlement, type Settlement, type SettlementInput } from "../settlements";
 import type { Sale } from "../sales/store";
 
 export function useLedger(sales: Sale[], balance: (row: Sale) => number) {
+  const { changes } = useInventory();
+  const returns = changes.filter(c=>c.kind==="Sale return");
   const { sample } = useRange();
   const [added, setAdded] = useState<Settlement[]>([]);
   const active = sales.filter(row => !row.order && !row.reversed);
@@ -31,8 +35,8 @@ export function useLedger(sales: Sale[], balance: (row: Sale) => number) {
       note: "Received at sale", allocations: [{ key: row.ref, reference: row.ref, amount }],
     }] : [];
   });
-  const receipts = [...collections, ...samples, ...upfront].sort((a,b) => b.date.localeCompare(a.date));
-  const rows = sales.map(row => ({ ...row, received: allocated(receipts, row.ref) }));
+  const receipts = [...collections, ...samples, ...upfront, ...refunds(returns,"Sale return")].sort((a,b) => b.date.localeCompare(a.date));
+  const rows = sales.map(row => netDocument({ ...row, received: allocated(receipts,row.ref) }, returns.filter(c=>c.key===row.ref)));
 
   function recordReceipt(input: SettlementInput) {
     const invoices = rows.filter(row => activeRefs.has(row.ref)).map(row => ({

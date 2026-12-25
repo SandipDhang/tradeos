@@ -1,5 +1,7 @@
 "use client";
+import { useAccess } from "./access";
 import { RecordLink } from "./record-link";
+import { formatDate } from "./date-range";
 import type { Allocation } from "./settlements";
 
 import { useState, type ComponentType } from "react";
@@ -17,17 +19,13 @@ type Row = {
   note: string; reference?: string; review?: string;
 };
 
-function dateLabel(date: string) {
-  return new Date(date + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-}
-
-function Details({ row, payment, close }: { row: Row; payment: boolean; close: () => void }) {
+function Details({ row, payment, retail, close }: { row: Row; retail: boolean; payment: boolean; close: () => void }) {
   return <Modal title={`${payment ? "Payment" : "Receipt"} ${row.ref}`} onDismiss={close}>
-    <p className="mb-4 text-2xl font-semibold text-blue-700">{money(row.amount)}</p>
+    <p className={`mb-4 text-2xl font-semibold ${retail ? "text-teal-700" : "text-blue-700"}`}>{money(row.amount)}</p>
     <dl className="grid gap-3 rounded-xl bg-slate-50 p-4 text-sm">
       {Object.entries({
         [payment ? "Paid for" : "Received from"]: row.party,
-        Date: dateLabel(row.date),
+        Date: formatDate(row.date),
         "Payment method": row.method,
         [payment ? "Invoice" : "Received for"]: payment ? row.reference : row.reference ? `Sale ${row.reference}` : "Other payment",
         Review: row.review,
@@ -40,18 +38,20 @@ function Details({ row, payment, close }: { row: Row; payment: boolean; close: (
     {!!row.allocations.length && <div className="mt-4 grid gap-2 text-sm">
       <strong>Invoice breakdown</strong>
       {row.allocations.map(part => <div className="flex justify-between gap-3" key={part.key}>
-        <RecordLink section={payment ? "purchases" : "sales"} id={part.key}>{part.reference}</RecordLink>
+        <RecordLink retail={retail} section={payment ? "purchases" : "sales"} id={part.key}>{part.reference}</RecordLink>
         <span>{money(part.amount)}</span>
       </div>)}
     </div>}
   </Modal>;
 }
 
-export function SettlementList({ rows, payment = false, Form }: {
-  rows: Row[]; payment?: boolean;
-  Form: ComponentType<{ close: () => void; onSaved: (text: string) => void }>;
+export function SettlementList({ rows, payment = false, retail = false, Form }: {
+  rows: Row[]; payment?: boolean; retail?: boolean;
+  Form: ComponentType<{ retail?: boolean; close: () => void; onSaved: (text: string) => void }>;
 }) {
+  const {can} = useAccess();
   const title = payment ? "Payments" : "Receipts";
+  const tone = retail ? "bg-teal-50 text-teal-800" : "bg-blue-50 text-blue-800";
   const plural = title.toLowerCase();
   const [dialog, setDialog] = useState<Row | "new" | null>(null);
   const [message, setMessage] = useState("");
@@ -66,7 +66,7 @@ export function SettlementList({ rows, payment = false, Form }: {
   );
   function reset() { setQuery(""); setFilter("all"); }
   return <main className={`container-width ${styles.page}`}>
-    <RecordsHeader title={title} addLabel={payment ? "New payment" : "New receipt"} onAdd={() => setDialog("new")} summary={[
+    <RecordsHeader allowAdd={payment?can(title,"Pay supplier")||can(title,"Record expense"):can(title,"Collect payment")||can(title,"Other receipt")} title={title} addLabel={payment ? "New payment" : "New receipt"} onAdd={() => setDialog("new")} summary={[
       { label: payment ? "Paid" : "Received", value: money(round(total)), icon: payment ? ArrowUpRight : ArrowDownLeft },
       { label: payment ? "Suppliers" : "From sales", value: money(round(linked)), icon: payment ? ShoppingBag : ShoppingCart },
       { label: payment ? "Expenses" : "Other", value: money(round(total - linked)), icon: Wallet },
@@ -77,17 +77,16 @@ export function SettlementList({ rows, payment = false, Form }: {
         options={{ all: `All ${plural}`, linked: payment ? "Supplier payments" : "Against sales",
           other: payment ? "Expenses" : "Other payments" }} />
       <p role="status" className="px-5 text-sm text-emerald-800 not-empty:pb-3">{message}</p>
-      {visible.length ? <table className={styles.table} aria-label={`Distribution ${plural}`}>
+      {visible.length ? <table className={styles.table} aria-label={`${retail ? "Retail" : "Distribution"} ${plural}`}>
         <thead><tr>{[payment ? "Paid for" : "Received from", "Type", "Reference", "Method", "Amount", "View"].map(label =>
           <th key={label} scope="col">{label}</th>)}</tr></thead>
         <tbody>{visible.map(row => (
           <tr key={row.ref}>
-            <th scope="row">{row.contact ? <RecordLink section={payment ? "suppliers" : "customers"} id={row.contact}>{row.party}</RecordLink> : row.party}<small>{row.ref} · {dateLabel(row.date)}</small>
+            <th scope="row">{row.contact ? <RecordLink retail={retail} section={payment ? "suppliers" : "customers"} id={row.contact}>{row.party}</RecordLink> : row.party}<small>{row.ref} · {formatDate(row.date)}</small>
               {row.review && <span className="text-xs text-amber-800">Review invoice</span>}</th>
-            <td data-label="Type"><span className={`rounded-full px-2 py-1 text-xs font-medium ${row.reference ?
-              "bg-blue-50 text-blue-800" : "bg-slate-100 text-slate-700"}`}>{row.reference ? (payment ? "Supplier" : "Sale") : (payment ? "Expense" : "Other")}</span></td>
+            <td data-label="Type"><span className={`rounded-full px-2 py-1 text-xs font-medium ${row.reference ? tone : "bg-slate-100 text-slate-700"}`}>{row.reference ? (payment ? "Supplier" : "Sale") : (payment ? "Expense" : "Other")}</span></td>
             <td data-label="Reference">{row.allocations.length ? row.allocations.map(part =>
-              <div key={part.key}><RecordLink section={payment ? "purchases" : "sales"} id={part.key}>{part.reference}</RecordLink></div>) : "—"}</td>
+              <div key={part.key}><RecordLink retail={retail} section={payment ? "purchases" : "sales"} id={part.key}>{part.reference}</RecordLink></div>) : "—"}</td>
             <td data-label="Method">{row.method}</td>
             <td data-label="Amount">{money(row.amount)}</td>
             <td><Button variant="icon" aria-label={`View ${row.ref}`} onClick={() => setDialog(row)}><Eye size={17}/></Button></td>
@@ -98,10 +97,10 @@ export function SettlementList({ rows, payment = false, Form }: {
         <Button variant="secondary" onClick={reset}>Clear filters</Button>
       </div>}
     </section>
-    {dialog === "new" ? <Form close={() => setDialog(null)} onSaved={text => {
+    {dialog === "new" ? <Form retail={retail} close={() => setDialog(null)} onSaved={text => {
       setMessage(text);
       reset();
       setDialog(null);
-    }} /> : dialog && <Details row={dialog} payment={payment} close={() => setDialog(null)} />}
+    }} /> : dialog && <Details retail={retail} row={dialog} payment={payment} close={() => setDialog(null)} />}
   </main>;
 }

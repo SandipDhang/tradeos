@@ -1,3 +1,5 @@
+"use client";
+import { useAccess } from "./access";
 import { PaymentForm } from "./payments/form";
 import { ReceiptForm } from "./receipts/form";
 import { SaleForm, type Entry } from "./sales/form";
@@ -11,7 +13,7 @@ import styles from "./distribution.module.css";
 
 const actions = [
   { name: "New sale", icon: Plus },
-  { name: "Purchase", icon: ShoppingBag },
+  { name: "Purchase order", icon: ShoppingBag },
   { name: "Sales order", icon: ClipboardList },
   { name: "Add customer", icon: UserPlus },
   { name: "Receipt", icon: ArrowDownLeft },
@@ -19,6 +21,11 @@ const actions = [
 ];
 
 export function QuickActions() {
+  const {can} = useAccess();
+  const permitted = [can("Sales","Create direct sale"),can("Purchases","Create purchase order"),
+    can("Sales","Create sales order"),can("Customers","Add"),
+    can("Receipts","Collect payment") || can("Receipts","Other receipt"),
+    can("Payments","Pay supplier") || can("Payments","Record expense")];
   const { entryDate } = useRange();
   const [payment, setPayment] = useState(false);
   const [addingCustomer, setAddingCustomer] = useState(false);
@@ -31,14 +38,14 @@ export function QuickActions() {
     <section className={styles.actions}>
       <h2>Quick actions</h2>
       <div className={styles.buttons}>
-        {actions.map(item => (
+        {actions.filter((_,i)=>permitted[i]).map(item => (
           <Button key={item.name} variant={item === actions[0] ? "primary" : "secondary"}
             onClick={() => {
               if (item.name === "Add customer") {
                 setAddingCustomer(true);
                 return;
               }
-              if (item.name === "Purchase") {
+              if (item.name === "Purchase order") {
                 setPurchase(true);
                 return;
               }
@@ -65,7 +72,7 @@ export function QuickActions() {
       {purchase && <PurchaseForm date={entryDate}
         onDismiss={() => setPurchase(false)} onSaved={invoice => {
           setPurchase(false);
-          setAdded(`Purchase ${invoice} saved.`);
+          setAdded(`Purchase order ${invoice} saved. Receive it in Purchases.`);
         }} />}
       {addingCustomer && <ContactDialog kind="customer" onDismiss={() => setAddingCustomer(false)} onSaved={name => {
         setAdded(`${name} added to Customers.`);

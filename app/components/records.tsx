@@ -3,8 +3,8 @@ import { Plus, Search, type LucideIcon } from "lucide-react";
 import { Button } from "./ui";
 import styles from "./records.module.css";
 
-export function RecordsHeader({ title, addLabel, onAdd, secondary, summary }: {
-  secondary?: ReactNode;
+export function RecordsHeader({ allowAdd=true,title, addLabel, onAdd, secondary, summary }: {
+  allowAdd?: boolean; secondary?: ReactNode;
   title: string;
   addLabel: string;
   onAdd: () => void;
@@ -15,7 +15,7 @@ export function RecordsHeader({ title, addLabel, onAdd, secondary, summary }: {
       <h1>{title}</h1>
       <div className="flex flex-wrap gap-2">
         {secondary}
-        <Button onClick={onAdd}><Plus size={18} aria-hidden />{addLabel}</Button>
+        {allowAdd && <Button onClick={onAdd}><Plus size={18} aria-hidden />{addLabel}</Button>}
       </div>
     </div>
     <Stats summary={summary} />

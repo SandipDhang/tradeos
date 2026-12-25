@@ -52,6 +52,13 @@ export const categories = [
     ["bank-book", "Bank & UPI activity", "bank transfers, online payments"],
     ["methods", "Payment methods", "cash, UPI, bank transfer"],
   ] },
+  { name: "Orders & stock control", icon: ClipboardCheck, reports: [
+    ["purchase-orders","Purchase orders","supplier received open cancelled"],
+    ["expiry","Expiry by batch","expired expiring soon stock"],
+    ["sale-returns","Sales returns","refunds credits"],
+    ["purchase-returns","Purchase returns","supplier credits refunds"],
+    ["damage","Damaged goods","write offs stock loss"],
+  ] },
   { name: "Tax & internal sales", icon: ClipboardCheck, reports: [
     ["tax", "Sales tax summary", "GST by tax rate"],
     ["tax-invoices", "Tax by sales invoice", "GST, taxable sales"],
@@ -68,3 +75,46 @@ export type Sheet = {
   period?: string;
   parties?: [string,string][];
 };
+
+const [financials, , suppliers, inventory, , purchases, payments] = categories;
+export const retailCategories = [
+  financials,
+  { name: "Shop sales", icon: ShoppingCart, reports: [
+    ["sales", "Daily sales register", "cash UPI totals"],
+    ["coverage", "Incomplete product breakdowns", "missing items unitemized estimates"],
+    ["weekday", "Sales by day of week", "busy days average daily sales"],
+    ["mix", "Cash vs UPI by month", "payment mix shares"],
+    ["daily-profit", "Daily profit & margin", "expenses costs"],
+  ] },
+  { name: "Product performance", icon: ChartNoAxesCombined, reports: [
+    ["sales-products", "Best sellers by revenue", "product wise sales quantities"],
+    ["quantity", "Most units sold", "popular fast moving products"],
+    ["margins", "Gross profit by product", "margin cost profitability"],
+    ["below-cost", "Sales below cost", "loss negative margins"],
+    ["item-sales", "Itemized sales register", "product rates quantities by date"],
+  ] },
+  { ...inventory, reports: [
+    inventory.reports[0], inventory.reports[1], inventory.reports[2], inventory.reports[3],
+    ["low-stock", "Low stock", "reorder replenishment"],
+    ["no-sales", "Stock without itemized sales", "inactive slow moving unsold"],
+  ] },
+  suppliers,
+  { ...purchases, reports: [...purchases.reports,
+    ["source", "Purchases by source", "external internal distribution"],
+    ["internal", "From Own Distribution", "stock transfers linked bills"],
+  ] },
+  { name: "Cash & bank", icon: Wallet, reports: [
+    ["receipts", "Daily receipts", "cash UPI sales collections"],
+    ["cash-book", "Cash book", "cash receipts and cash payments"],
+    ["bank-book", "Bank & UPI activity", "bank transfers online payments"],
+    ["methods", "Payment methods", "cash UPI bank transfer"],
+    ["net", "Daily cash movement", "till inflow outflow"],
+  ] },
+  { name: "Payments & expenses", icon: ClipboardCheck, reports: [
+    payments.reports[1], payments.reports[3], payments.reports[4],
+    ["expense-list", "Expense register", "spending notes method"],
+    ["expense-trend", "Monthly expense trend", "costs share of sales"],
+  ] },
+] as const;
+
+export type RetailReportId = typeof retailCategories[number]["reports"][number][0];

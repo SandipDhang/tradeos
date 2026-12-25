@@ -1,4 +1,5 @@
 "use client";
+import { useAccess } from "./access";
 import { useContactActivity } from "./contact-activity";
 import { sumMoney } from "./settlements";
 import { RecordLink } from "./record-link";
@@ -58,6 +59,7 @@ export function ContactDialog({ kind, contact, onDismiss, onSaved, retail = fals
 
 export function Contacts({ kind, retail = false }: { kind: ContactKind; retail?: boolean }) {
   const supplier = kind === "supplier";
+  const {can} = useAccess();
   const label = supplier ? "Supplier" : "Customer";
   const balance = supplier ? "To pay" : "To collect";
   const { contacts: directory } = useContacts(kind, retail);
@@ -81,7 +83,7 @@ export function Contacts({ kind, retail = false }: { kind: ContactKind; retail?:
   }
   return (
     <main className={`container-width ${styles.page}`}>
-      <RecordsHeader title={`${label}s`} addLabel={`Add ${kind}`} onAdd={() => setEditor("new")}
+      <RecordsHeader allowAdd={can(label+"s","Add")} title={`${label}s`} addLabel={`Add ${kind}`} onAdd={() => setEditor("new")}
         summary={[
           { label: balance, value: money(sumMoney(contacts.map(row => row.due))), icon: supplier ? ArrowUpRight : ArrowDownLeft },
           { label: `${label}s`, value: contacts.length, icon: supplier ? Truck : Users },
@@ -108,7 +110,7 @@ export function Contacts({ kind, retail = false }: { kind: ContactKind; retail?:
                   <td data-label={balance} className="font-semibold">
                     {row.due ? money(row.due) : <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs text-emerald-800">No dues</span>}
                   </td>
-                  <td>{!row.internal && <Button variant="icon" aria-label={`Edit ${row.name}`} onClick={() => setEditor(row)}>
+                  <td>{can(label+"s","Edit") && !row.internal && <Button variant="icon" aria-label={`Edit ${row.name}`} onClick={() => setEditor(row)}>
                     <Pencil size={16} aria-hidden />
                   </Button>}</td>
                 </tr>

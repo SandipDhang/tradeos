@@ -1,27 +1,46 @@
 "use client";
+import { useAccess } from "../access";
 
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowLeft, ChevronRight, Download, Printer, Search } from "lucide-react";
 import { formatDate, useRange } from "../date-range";
 import { Button } from "../ui";
-import { categories, type ReportId } from "./catalog";
+import type { Business } from "../../business";
+import { useRetailReport } from "./retail-data";
+import { categories as distributionCategories, retailCategories, type ReportId, type RetailReportId, type Sheet } from "./catalog";
 import { useReport } from "./data";
 import styles from "./reports.module.css";
 
-const catalog = categories.flatMap(category => category.reports.map(([id,title])=>({ id,title,category:category.name })));
+function listReports<T extends string>(groups: readonly { name: string; reports: readonly (readonly [T,string,string])[] }[]) {
+  return groups.flatMap(group=>group.reports.map(([id,title])=>({ id,title,category:group.name })));
+}
 
-export function Reports({ detail }: { detail?: string }) {
+const distributionList = listReports(distributionCategories);
+const retailList = listReports(retailCategories);
+
+export function Reports({ detail, section }: { detail?: string; section: Business }) {
+  const categories = section === "retail" ? retailCategories : distributionCategories;
+  const catalog = section==="retail" ? retailList : distributionList;
+
   const [query,setQuery] = useState("");
   const [category,setCategory] = useState("");
-  const selected = catalog.find(row=>row.id===detail);
-  if (selected) return <Report key={selected.id} {...selected}/>;
+  const path = `/${section}/reports`;
+  if (detail) {
+    if (section === "retail") {
+      const selected = retailList.find(row=>row.id===detail);
+      if (selected) return <RetailSheet key={detail} {...selected}/>;
+    } else {
+      const selected = distributionList.find(row=>row.id===detail);
+      if (selected) return <DistributionSheet key={detail} {...selected}/>;
+    }
+  }
   const terms = query.trim().toLowerCase().split(/\s+/);
   const groups = categories.filter(row=>!category || row.name===category).map(row=>({
     ...row, reports:row.reports.filter(report=>terms.every(term=>
       [row.name,...report].join(" ").toLowerCase().includes(term))),
   })).filter(row=>row.reports.length);
-  return <main className={`container-width ${styles.page}`}>
+  return <main data-business={section} className={`container-width ${styles.page}`}>
     <div className={styles.heading}>
       <div><h1>Reports</h1><p>{catalog.length} reports across {categories.length} categories</p></div>
       <div className={styles.tools}>
@@ -38,7 +57,7 @@ export function Reports({ detail }: { detail?: string }) {
     <div className={styles.grid}>
       {groups.map(({name,icon:Icon,reports})=><section key={name} className={styles.card}>
         <h2><span><Icon size={19} aria-hidden/></span>{name}</h2>
-        {reports.map(([id,title])=><Link key={id} href={`/distribution/reports?detail=${id}`}>
+        {reports.map(([id,title])=><Link key={id} href={`${path}?detail=${id}`}>
           {title}<ChevronRight size={16} aria-hidden/></Link>)}
       </section>)}
     </div>
@@ -49,12 +68,28 @@ export function Reports({ detail }: { detail?: string }) {
   </main>;
 }
 
-function Report({ id, title, category }: { id: ReportId; title: string; category: string }) {
-  const { start,end } = useRange();
+type Selection<T> = { id: T; title: string; category: string };
+
+function DistributionSheet(props: Selection<ReportId>) {
   const [party,setParty] = useState("");
+  const sheet = useReport(props.id,party);
+  return <Report {...props} section="distribution" sheet={sheet} party={party} setParty={setParty}/>;
+}
+
+function RetailSheet(props: Selection<RetailReportId>) {
+  const [party,setParty] = useState("");
+  const sheet = useRetailReport(props.id,party);
+  return <Report {...props} section="retail" sheet={sheet} party={party} setParty={setParty}/>;
+}
+
+function Report({ id, title, category, sheet, party, setParty, section }: Selection<string> & {
+  section: Business; sheet: Sheet; party: string; setParty: (key: string)=>void;
+}) {
+  const { start,end } = useRange();
+  const {can} = useAccess();
   const [busy,setBusy] = useState("");
   const [error,setError] = useState("");
-  const sheet = useReport(id,party);
+
   const period = sheet.period ?? `${formatDate(start)} – ${formatDate(end)}`;
   const account = sheet.parties?.find(([key])=>key===party)?.[1];
   const subtitle = [period,account ?? (party ? "No activity for this account" : "")].filter(Boolean).join(" · ");
@@ -70,28 +105,28 @@ function Report({ id, title, category }: { id: ReportId; title: string; category
         return;
       }
       const { createReportPdf } = await import("./pdf");
-      const pdf = createReportPdf(sheet,title,subtitle,numeric);
+      const pdf = createReportPdf(sheet,title,subtitle,numeric,section);
       if (preview) await pdf.print(preview);
-      else await pdf.download(`TradeOS-${id}-${sheet.period ? sheet.period.startsWith("Current") ? "current" : end : start+"-"+end}.pdf`);
+      else await pdf.download(`TradeOS-${section==="retail"?"Retail-":""}${id}-${sheet.period ? sheet.period.startsWith("Current") ? "current" : end : start+"-"+end}.pdf`);
     } catch {
       preview?.close();
       setError("Could not prepare the PDF. Please try again.");
     } finally { setBusy(""); }
   }
-  return <main className={`container-width ${styles.page}`}>
-    <Link href="/distribution/reports" className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-blue-700">
+  return <main data-business={section} className={`container-width ${styles.page}`}>
+    <Link href={`/${section}/reports`} className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-[var(--blue)]">
       <ArrowLeft size={16}/>All reports</Link>
     <div className={styles.heading}>
       <div><h1>{title}</h1><p>{category} · {period}</p></div>
       <div className={styles.tools}>
-        <Button variant="secondary" disabled={!!busy} onClick={()=>output("print")}><Printer size={17}/>{busy==="print"?"Preparing…":"Print"}</Button>
-        <Button disabled={!!busy} onClick={()=>output("download")}><Download size={17}/>{busy==="download"?"Preparing…":"Download PDF"}</Button>
+        {can("Reports","Print") && <Button variant="secondary" disabled={!!busy} onClick={()=>output("print")}><Printer size={17}/>{busy==="print"?"Preparing…":"Print"}</Button>}
+        {can("Reports","Download PDF") && <Button disabled={!!busy} onClick={()=>output("download")}><Download size={17}/>{busy==="download"?"Preparing…":"Download PDF"}</Button>}
       </div>
     </div>
     {error && <p role="alert" className="mb-4 text-sm text-red-700">{error}</p>}
     <section className={styles.card}>
       <div className={styles.caption}>
-        <strong>Distribution</strong>
+        <strong>{section==="retail"?"Retail":"Distribution"}</strong>
         {sheet.parties && <select aria-label="Account" value={party} onChange={event=>setParty(event.target.value)}>
           <option value="">All {category.toLowerCase()}</option>
           {party && !account && <option value={party}>No activity for this account</option>}

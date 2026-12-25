@@ -1,4 +1,5 @@
 "use client";
+import { useAccess } from "./access";
 import { RangePicker } from "./date-range";
 
 import Link from "next/link";
@@ -10,6 +11,7 @@ import { Brand, Button } from "./ui";
 import styles from "./business-shell.module.css";
 
 function Navigation({ business, close }: { business: Business; close?: () => void }) {
+  const {can,destination} = useAccess();
   const path = usePathname();
   const router = useRouter();
   const Icon = business === "distribution" ? Truck : Store;
@@ -23,15 +25,15 @@ function Navigation({ business, close }: { business: Business; close?: () => voi
         <Icon size={20} aria-hidden />
         <select aria-label="Switch business" value={business} onChange={event => {
           close?.();
-          router.push("/" + event.target.value);
+          router.push(destination(event.target.value));
         }}>
-          <option value="distribution">Distribution</option>
-          <option value="retail">Retail</option>
+          <option disabled={!destination("distribution")} value="distribution">Distribution</option>
+          <option disabled={!destination("retail")} value="retail">Retail</option>
         </select>
         <ChevronsUpDown size={16} aria-hidden />
       </label>
       <nav aria-label="Business navigation" className={styles.nav}>
-        {businessLinks(business).map(({ slug, label, icon: Item }) => {
+        {businessLinks(business).filter(l=>can(l.label,"View",business)).map(({ slug, label, icon: Item }) => {
           const href = "/" + business + (slug ? "/" + slug : "");
           return (
             <Link key={slug} href={href} onClick={close} aria-current={path === href ? "page" : undefined}>
@@ -46,6 +48,7 @@ function Navigation({ business, close }: { business: Business; close?: () => voi
 }
 
 export function BusinessShell({ business, children }: { business: Business; children: ReactNode }) {
+  const {preview} = useAccess();
   const [hidden, setHidden] = useState(false);
   const drawer = useRef<HTMLDialogElement>(null);
   return (
@@ -72,7 +75,7 @@ export function BusinessShell({ business, children }: { business: Business; chil
           <span className="capitalize font-semibold max-[375px]:hidden">{business}</span>
           <div className="ml-auto flex min-w-0"><RangePicker /></div>
           <span className="demo-tag max-sm:!hidden">Demo</span>
-          <span className="font-medium max-sm:hidden">Owner</span>
+          <span className="font-medium max-sm:hidden">{preview?.name ?? "Owner"}</span>
           <Link href="/login" replace aria-label="Sign out" className="logout"><LogOut size={18} /></Link>
         </header>
         {children}

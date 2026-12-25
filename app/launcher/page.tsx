@@ -12,7 +12,7 @@ export default function Launcher() {
         <h1>Your workspace</h1>
         <p>Choose a section to get started.</p>
         <nav aria-label="TradeOS sections" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {sections.map(section => <LauncherCard key={section.id} section={section} />)}
+          {sections.map(section => <LauncherCard key={section.id} sectionId={section.id} />)}
         </nav>
       </main>
     </>

@@ -1,3 +1,5 @@
+import { netDocument, refunds } from "../inventory/changes";
+import { useInventory } from "../mock-inventory";
 import { useState } from "react";
 import type { Purchase } from "../purchases/store";
 import { useRange } from "../date-range";
@@ -9,6 +11,8 @@ export function usePaymentLedger(
   purchases: Purchase[],
   due: (bill: Purchase) => number, round: (value: number) => number,
 ) {
+  const { changes } = useInventory();
+  const returns = changes.filter(c=>c.kind==="Purchase return");
   const { sample } = useRange();
   const [added, setAdded] = useState<Settlement[]>([]);
   const expenses = [
@@ -29,12 +33,12 @@ export function usePaymentLedger(
     const amount = round(bill.paid - allocated(samples,key));
     return amount ? [{
       ref: `P-B${101 + index}`, date: bill.date, amount, note: "Paid at purchase",
-      method: index < 9 ? ["Bank transfer", "UPI", "Cash"][index % 3] : "Unspecified",
+      method: bill.method ?? (index < 9 ? ["Bank transfer", "UPI", "Cash"][index % 3] : "Unspecified"),
       allocations: [{ key, reference: bill.invoice, amount }],
     }] : [];
   });
-  const payments = [...added, ...samples, ...upfront].sort((a,b) => b.date.localeCompare(a.date));
-  const bills = purchases.map(row => ({ ...row, paid: allocated(payments, billKey(row)) }));
+  const payments = [...added, ...samples, ...upfront, ...refunds(returns,"Purchase return")].sort((a,b) => b.date.localeCompare(a.date));
+  const bills = purchases.map(row => netDocument({ ...row, paid: allocated(payments,billKey(row)) }, returns.filter(c=>c.key===billKey(row))));
 
   function recordPayment(input: SettlementInput) {
     const invoices = bills.map(row => ({

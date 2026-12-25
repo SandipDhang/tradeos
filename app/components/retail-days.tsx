@@ -5,10 +5,19 @@ import { periods } from "../financials";
 import { useRange } from "./date-range";
 import { round } from "./purchases/store";
 
+export type SoldItem = { sku: string; qty: number; rate: number; cost: number };
 export type RetailDay = {
+  items: SoldItem[];
   date: string; sales: number; cash: number; upi: number;
   cost: number; purchases: number; expenses: number; estimated: boolean;
 };
+
+// Part of the original demo stock movement, itemized for product reports.
+const sampleItems: SoldItem[] = [
+  { sku:"PEP-500", qty:8, rate:40, cost:20 },
+  { sku:"WAT-1L", qty:6, rate:20, cost:10 },
+  { sku:"NUT-50", qty:5, rate:10, cost:7 },
+];
 
 function useDays() {
   const { today, sample, includes } = useRange();
@@ -27,19 +36,21 @@ function useDays() {
       const sales = share(retail.sales);
       const cash = Math.round(sales * [0.63, 0.58, 0.7, 0.52][n % 4]);
       days.set(date, { date, sales, cash, upi: sales - cash, cost: share(retail.cost),
-        purchases: share(retail.purchases), expenses: share(retail.expenses), estimated: false });
+        purchases: share(retail.purchases), expenses: share(retail.expenses), items: i===0 && n===0 ? sampleItems : [], estimated: true });
       previous += weight;
     });
   });
   for (const day of Object.values(edits)) days.set(day.date, day);
 
-  function save(date: string, sales: number, cash: number) {
+  function save(date: string, sales: number, cash: number, items: SoldItem[]) {
     const current = days.get(date);
-    const changed = current?.sales !== sales;
+    const remainder = round(sales - items.reduce((sum, item) => sum + item.qty * item.rate, 0));
+    const itemCost = items.reduce((sum, item) => sum + item.qty * item.cost, 0);
     const day = {
       date, sales, cash, upi: round(sales - cash), purchases: current?.purchases ?? 0,
-      expenses: current?.expenses ?? 0, estimated: changed || !!current?.estimated,
-      cost: changed ? round(sales * 0.75) : current.cost,
+      expenses: current?.expenses ?? 0, items, estimated: remainder > 0,
+      cost: current?.sales === sales && !current.items.length && !items.length
+        ? current.cost : round(itemCost + remainder * 0.75),
     };
     setEdits(rows => ({ ...rows, [date]: day }));
   }

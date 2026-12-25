@@ -1,26 +1,11 @@
 "use client";
 import type { Business } from "../business";
-import { financialRows, money, type Period } from "../financials";
+import { financialRows } from "../financials";
 import { useBusinessPeriod } from "./activity";
-import { useRange } from "./date-range";
-import { RetailLinks } from "./sales/retail-links";
-
-function preview(business: Business, slug: string, period: Period, includes: (date: string) => boolean, sample: (date: string) => string) {
-  const totals = period[business];
-  switch (slug) {
-    case "sales": return [["Total sales", money(totals.sales)]];
-    case "purchases": return [["Total purchases", money(totals.purchases)]];
-    case "payments": return [["2026-12-20","Local Foods", money(8200)], ["2026-12-21","Electricity", money(1200)]]
-      .filter(([date]) => includes(sample(date))).map(([,label,value]) => [label,value]);
-    case "reports": return financialRows(totals);
-    default: return [];
-  }
-}
 
 export function ModulePreview({ section, slug, title }: { section: Business; slug: string; title: string }) {
   const period = useBusinessPeriod();
-  const { includes, sample } = useRange();
-  const rows = preview(section, slug, period, includes, sample);
+  const rows = slug === "reports" ? financialRows(period[section]) : [];
   return (
     <main className="container-width py-9">
       <h1>{title}</h1>
@@ -33,7 +18,6 @@ export function ModulePreview({ section, slug, title }: { section: Business; slu
           </div>
         ))}
       </dl>
-      {section === "retail" && slug === "purchases" && <RetailLinks />}
     </main>
   );
 }

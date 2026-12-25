@@ -8,7 +8,10 @@ import { useInventory } from "../mock-inventory";
 import { amount, round, type Line } from "../purchases/store";
 
 export type SaleItem = Line & { tax: number; cost: number };
+import type { Change } from "../inventory/changes";
 export type Sale = {
+  credits?:Change[];
+  original?:SaleItem[];
   ref: string;
   customer: number | "shop" | "cash";
   date: string;
@@ -56,7 +59,7 @@ function useStore() {
     return contacts.find(row => row.id === id)!.name;
   }
   function apply(sale: Sale, direction: 1 | -1) {
-    receive(sale.items.map(item => ({ sku: item.sku, qty: -direction * item.qty })));
+    receive(sale.items.map(item => ({ sku: item.sku, expiry:item.expiry, qty: -direction * item.qty })));
   }
   function save(data: Omit<Sale, "ref">) {
     const ref = (data.order ? "SO-" : "S-") + (107 + entries.length + entries.filter(row => row.fromOrder).length);
@@ -68,7 +71,7 @@ function useStore() {
   const ledger = useLedger([...entries, ...history.map(row => ({ ...row, date: sample(row.date), orderDate: row.orderDate && sample(row.orderDate) }))], balance);
   const current = ledger.rows.slice(0, entries.length);
   function reverse(sale: Sale) {
-    if (!posted.some(row => row.ref === sale.ref) || sale.reversed || sale.order) return;
+    if (!posted.some(row => row.ref === sale.ref && !row.credits?.length) || sale.reversed || sale.order) return;
     apply(sale, -1);
     setEntries(rows => rows.map(row => row.ref === sale.ref ? { ...row, reversed: true } : row));
   }

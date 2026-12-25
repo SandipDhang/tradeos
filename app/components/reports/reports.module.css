@@ -43,3 +43,5 @@
   .table tr:has(td:nth-child(2):last-child) td:before { display:none; }
 }
 @media(max-width:600px) { .grid { grid-template-columns:1fr; gap:14px; } }
+.page[data-business="retail"] { --blue:#007566; }
+.page[data-business="retail"] :is(.card h2 span,.card a:hover,.table tfoot td) { background:#eaf8f5; color:var(--blue); }

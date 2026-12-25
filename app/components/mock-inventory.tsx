@@ -2,7 +2,13 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 
+import { useRange } from "./date-range";
+import type { Change } from "./inventory/changes";
+
+export type Lot = { expiry:string; qty:number };
 export type Product = {
+  tracked?: boolean;
+  lots?: Lot[];
   sku: string;
   name: string;
   unit: string;
@@ -24,17 +30,31 @@ const initial: Product[] = [
 export const quantity = (product: Product) => product.opening + product.movement;
 export const stockValue = (product: Product) => Math.round(product.cost * 100) * quantity(product) / 100;
 
+export function batches(p:Product):Lot[] {
+  return p.tracked ? p.lots ?? [] : [{expiry:"",qty:quantity(p)}];
+}
+export function expiryStatus(expiry:string,today:string) {
+  const days = (Date.parse(expiry)-Date.parse(today))/86400000;
+  return days<0?"Expired":days<=30?"Expiring soon":"In date";
+}
+
 type Inventory = {
+  changes:Change[];
+  record:(change:Change)=>void;
   products: Product[];
   total: number;
-  receive: (items: { sku: string; qty: number }[]) => void;
+  receive: (items: { sku: string; qty: number; expiry?:string }[]) => void;
   save: (product: Product, original?: Product) => void;
 };
 
 const InventoryContext = createContext<Inventory | null>(null);
 
 export function InventoryProvider({ children }: { children: ReactNode }) {
-  const [products, setProducts] = useState(initial);
+  const { today } = useRange();
+  const [changes,setChanges] = useState<Change[]>([]);
+  const [products,setProducts] = useState<Product[]>(()=>initial.map(p=>p.sku==="SPR-750" ? {
+    ...p,tracked:true,lots:[{qty:quantity(p),expiry:new Date(Date.parse(today)+14*86400000).toISOString().slice(0,10)}],
+  }:p));
   const total = products.reduce((sum, product) => sum + stockValue(product), 0);
 
   function save(product: Product, original?: Product) {
@@ -46,10 +66,23 @@ export function InventoryProvider({ children }: { children: ReactNode }) {
   const receive: Inventory["receive"] = items => {
     setProducts(rows => rows.map(product => {
       const received = items.filter(item => item.sku === product.sku).reduce((sum, item) => sum + item.qty, 0);
-      return received ? { ...product, movement: product.movement + received } : product;
+      if (!received) return product;
+      const lots = [...(product.lots ?? [])];
+      if (product.tracked) for (const item of items.filter(i=>i.sku===product.sku)) {
+        const expiry = item.expiry ?? lots[0]?.expiry ?? "";
+        const index = lots.findIndex(l=>l.expiry===expiry);
+        if (index<0) lots.push({expiry,qty:item.qty});
+        else lots[index] = {expiry,qty:lots[index].qty+item.qty};
+      }
+      return {...product,movement:product.movement+received,lots:lots.filter(l=>l.qty>0).sort((a,b)=>a.expiry.localeCompare(b.expiry))};
     }));
   };
-  return <InventoryContext.Provider value={{ products, total, save, receive }}>{children}</InventoryContext.Provider>;
+  function record(change:Change) {
+    const qty = change.kind==="Sale return" ? change.damaged ? 0 : change.item.qty : -change.item.qty;
+    if (qty) receive([{...change.item,qty}]);
+    setChanges(rows=>[change,...rows]);
+  }
+  return <InventoryContext.Provider value={{ products, total, save, receive, changes, record }}>{children}</InventoryContext.Provider>;
 }
 
 export function useInventory() {
